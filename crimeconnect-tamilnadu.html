@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrimeConnect Tamil Nadu — Crime Reporting &amp; Complaint Tracking (Prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Tamil:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+:root{
+  --ink:#0B2545;
+  --ink-2:#123061;
+  --indigo:#14315C;
+  --gold:#D4A017;
+  --gold-soft:#F1DFA4;
+  --paper:#F8F6F1;
+  --paper-2:#EFEBE1;
+  --slate:#5B6B7C;
+  --line:#DEDACB;
+  --maroon:#9B2C2C;
+  --green:#1E7A4D;
+  --amber:#B4720A;
+  --white:#FFFFFF;
+  --radius:14px;
+  --radius-sm:8px;
+  --shadow:0 8px 28px rgba(11,37,69,0.12);
+  --shadow-sm:0 2px 10px rgba(11,37,69,0.08);
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{font-family:'Baloo Tamma 2','Noto Sans Tamil',sans-serif; margin:0; letter-spacing:.2px;}
+.tamil{font-family:'Noto Sans Tamil',sans-serif;}
+.mono{font-family:'JetBrains Mono',monospace;}
+a{color:inherit;text-decoration:none;}
+button{font-family:inherit;cursor:pointer;}
+img{max-width:100%;display:block;}
+.container{max-width:1180px;margin:0 auto;padding:0 24px;}
+
+/* ---------- ambient particle layer (safety beacons / snow) ---------- */
+#ambientCanvas{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:.55;}
+@media (prefers-reduced-motion: reduce){ #ambientCanvas{display:none;} }
+
+/* ---------- top emergency strip ---------- */
+.emergency-strip{
+  background:var(--maroon); color:#fff; font-size:12.5px; text-align:center;
+  padding:7px 14px; position:relative; z-index:40; font-weight:500;
+}
+.demo-strip{
+  background:repeating-linear-gradient(135deg,#0B2545,#0B2545 10px,#123061 10px,#123061 20px);
+  color:var(--gold-soft); text-align:center; font-size:11.5px; letter-spacing:1.5px;
+  padding:5px; text-transform:uppercase; font-weight:700; position:relative; z-index:40;
+}
+
+/* ---------- header ---------- */
+header.site{
+  position:sticky; top:0; z-index:50; background:rgba(248,246,241,0.92);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+}
+.nav-row{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;max-width:1180px;margin:0 auto;}
+.brand{display:flex;align-items:center;gap:11px;}
+.brand-badge{
+  width:42px;height:42px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #1a3f78, var(--ink));
+  border:2px solid var(--gold); color:var(--gold-soft); display:flex;align-items:center;justify-content:center;
+  font-family:'Baloo Tamma 2'; font-weight:800; font-size:15px; flex:none;
+}
+.brand-text .en{font-size:19px;font-weight:800;color:var(--ink);}
+.brand-text .ta{font-size:11px;color:var(--slate);letter-spacing:.3px;}
+nav.links{display:flex;gap:26px;align-items:center;}
+nav.links a{font-size:14.5px;font-weight:600;color:var(--ink-2);padding:6px 2px;border-bottom:2px solid transparent;transition:.15s;}
+nav.links a:hover, nav.links a.active{border-bottom-color:var(--gold); color:var(--maroon);}
+.nav-cta{display:flex;gap:10px;align-items:center;}
+.hamb{display:none;background:none;border:none;font-size:22px;color:var(--ink);}
+@media (max-width:900px){
+  nav.links{display:none;}
+  .hamb{display:block;}
+}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;padding:12px 22px;border-radius:999px;font-weight:700;font-size:14.5px;border:2px solid transparent;transition:.15s;white-space:nowrap;}
+.btn-primary{background:var(--maroon);color:#fff;}
+.btn-primary:hover{background:#7f2323;}
+.btn-gold{background:var(--gold);color:var(--ink);}
+.btn-gold:hover{background:#c29314;}
+.btn-outline{background:transparent;border-color:var(--ink);color:var(--ink);}
+.btn-outline:hover{background:var(--ink);color:#fff;}
+.btn-outline-light{background:transparent;border-color:rgba(255,255,255,.6);color:#fff;}
+.btn-outline-light:hover{background:rgba(255,255,255,.12);}
+.btn-ghost{background:var(--paper-2);color:var(--ink);border-color:var(--paper-2);}
+.btn-ghost:hover{background:var(--line);}
+.btn-sm{padding:8px 14px;font-size:13px;border-radius:8px;}
+.btn-block{width:100%;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+
+/* ---------- footer ---------- */
+footer.site{background:var(--ink); color:#cfd9ea; margin-top:60px; position:relative; z-index:3;}
+footer.site .container{padding:44px 24px 26px;}
+footer.site h4{color:#fff;font-size:14px;margin-bottom:12px;}
+footer.site .cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:30px;}
+footer.site a{display:block;font-size:13.5px;color:#b7c4dc;padding:4px 0;}
+footer.site a:hover{color:var(--gold-soft);}
+.foot-bottom{border-top:1px solid rgba(255,255,255,.12); margin-top:26px; padding-top:16px; font-size:12px; color:#8ea0be; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+@media (max-width:760px){ footer.site .cols{grid-template-columns:1fr 1fr;} }
+
+/* ---------- generic layout helpers ---------- */
+main{position:relative;z-index:3;min-height:60vh;}
+.section{padding:64px 0;}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--maroon);margin-bottom:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:26px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;}
+@media (max-width:900px){ .grid-2,.grid-3,.grid-4{grid-template-columns:1fr 1fr;} }
+@media (max-width:620px){ .grid-2,.grid-3,.grid-4{grid-template-columns:1fr;} }
+
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;}
+.badge-submitted{background:#EAE3F6;color:#5B3E9C;}
+.badge-review{background:#FDECC8;color:var(--amber);}
+.badge-progress{background:#DCEBFA;color:#1D5FA3;}
+.badge-resolved{background:#DEF3E6;color:var(--green);}
+.badge-closed{background:#EAEAEA;color:#5B6B7C;}
+.badge-high{background:#FADADA;color:var(--maroon);}
+.badge-medium{background:#FDECC8;color:var(--amber);}
+.badge-low{background:#DEF3E6;color:var(--green);}
+
+.form-field{margin-bottom:16px;}
+.form-field label{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin-bottom:6px;}
+.form-field .hint{font-size:12px;color:var(--slate);margin-top:5px;}
+input,select,textarea{
+  width:100%;padding:11px 13px;border-radius:9px;border:1.5px solid var(--line);
+  font-family:'Inter';font-size:14.5px;background:#fff;color:var(--ink);
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,160,23,0.18);}
+textarea{resize:vertical;min-height:100px;}
+
+.callout{border-radius:var(--radius-sm);padding:14px 16px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start;}
+.callout-warn{background:#FDF3E3;border:1px solid #EAD49C;color:#7a5411;}
+.callout-danger{background:#FBE7E5;border:1px solid #EFB8B2;color:#7c261f;}
+.callout-info{background:#E8F0FB;border:1px solid #BBD3EF;color:#1d4d84;}
+
+/* hidden view util */
+.view{display:none;}
+.view.active{display:block;}
+
+.img-fallback{background:linear-gradient(135deg,var(--ink),var(--indigo));}
+.img-fallback img{display:none;}
+
+/* ---------------- Home hero ---------------- */
+.hero{
+  position:relative; overflow:hidden; color:#fff;
+  background:linear-gradient(160deg, var(--ink) 0%, var(--indigo) 60%, #1a3f78 100%);
+  padding:70px 0 90px;
+}
+.hero::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 82% 18%, rgba(212,160,23,0.25), transparent 45%);
+  pointer-events:none;
+}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:46px;align-items:center;position:relative;z-index:2;}
+.hero h1{font-size:44px;line-height:1.12;margin-bottom:18px;}
+.hero h1 span{color:var(--gold-soft);}
+.hero p.sub{font-size:16.5px;color:#cfd9ea;max-width:480px;margin-bottom:26px;line-height:1.55;}
+.hero-actions{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:22px;}
+.hero-safety{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:13px 16px;font-size:13px;color:#dbe4f2;max-width:520px;}
+.hero-photo{position:relative;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.18);box-shadow:0 20px 60px rgba(0,0,0,0.35);}
+.hero-photo img{height:360px;object-fit:cover;width:100%;}
+.hero-photo .cap{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,rgba(0,0,0,.7),transparent);color:#fff;padding:16px;font-size:12.5px;}
+@media (max-width:900px){ .hero-grid{grid-template-columns:1fr;} .hero h1{font-size:32px;} }
+
+.feat-card{padding:24px;text-align:left;}
+.feat-card .num{font-family:'JetBrains Mono';font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1px;}
+.feat-card h3{font-size:18px;margin:10px 0 8px;}
+.feat-card p{font-size:13.5px;color:var(--slate);line-height:1.5;margin:0;}
+.feat-card .ic{font-size:26px;}
+
+.photo-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.photo-strip figure{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);position:relative;}
+.photo-strip img{height:190px;object-fit:cover;width:100%;}
+.photo-strip figcaption{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,rgba(11,37,69,.85),transparent);color:#fff;font-size:12px;padding:10px 12px;}
+@media (max-width:760px){ .photo-strip{grid-template-columns:1fr;} }
+
+/* ---------------- wizard ---------------- */
+.wizard-steps{display:flex;gap:6px;margin-bottom:30px;flex-wrap:wrap;}
+.wizard-steps .ws{flex:1;min-width:90px;text-align:center;padding:10px 6px;border-radius:9px;background:var(--paper-2);font-size:12px;font-weight:700;color:var(--slate);}
+.wizard-steps .ws.active{background:var(--ink);color:#fff;}
+.wizard-steps .ws.done{background:var(--gold-soft);color:var(--ink);}
+.station-result{border:1.5px solid var(--gold);background:#FFFBF0;border-radius:12px;padding:16px;margin-top:14px;}
+.map-box{height:320px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line);margin:14px 0;}
+
+/* ---------------- timeline ---------------- */
+.timeline{list-style:none;margin:0;padding:0;border-left:3px solid var(--line);margin-left:10px;}
+.timeline li{position:relative;padding:0 0 26px 26px;}
+.timeline li::before{content:"";position:absolute;left:-9px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--line);}
+.timeline li.done::before{border-color:var(--green);background:var(--green);}
+.timeline li.current::before{border-color:var(--maroon);background:var(--maroon);box-shadow:0 0 0 5px rgba(155,44,44,.15);}
+.timeline li h4{font-size:14.5px;margin-bottom:2px;}
+.timeline li.current h4{color:var(--maroon);}
+.timeline li .st{font-size:12px;color:var(--slate);}
+
+/* ---------------- tables ---------------- */
+table.data{width:100%;border-collapse:collapse;font-size:13.5px;}
+table.data th{text-align:left;padding:11px 12px;background:var(--paper-2);font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);}
+table.data td{padding:12px;border-top:1px solid var(--line);}
+table.data tr:hover td{background:#FAF8F2;}
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--line);}
+.table-wrap table{border-radius:var(--radius);overflow:hidden;}
+
+.stat-card{padding:20px;}
+.stat-card .n{font-family:'Baloo Tamma 2';font-size:30px;font-weight:800;color:var(--ink);}
+.stat-card .l{font-size:12.5px;color:var(--slate);font-weight:600;margin-top:4px;}
+
+.pillnav{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap;}
+.pillnav button{padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:13px;font-weight:700;color:var(--slate);}
+.pillnav button.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+
+.bar-chart{display:flex;align-items:flex-end;gap:14px;height:180px;padding-top:20px;}
+.bar-chart .bar{flex:1;background:linear-gradient(180deg,var(--gold),var(--amber));border-radius:6px 6px 0 0;position:relative;min-height:4px;}
+.bar-chart .bar span{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11.5px;font-weight:700;color:var(--ink);}
+.bar-chart .bar em{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:10.5px;font-style:normal;color:var(--slate);}
+
+.note-internal{background:#F4EFE0;border-left:4px solid var(--amber);padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:10px;}
+.note-public{background:#EAF3EC;border-left:4px solid var(--green);padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<div id="ambientCanvas-wrap"><canvas id="ambientCanvas"></canvas></div>
+
+<div class="emergency-strip">🚨 In immediate danger? Contact your local emergency service directly — CrimeConnect does not replace emergency response.</div>
+<div class="demo-strip">DEMO / PROTOTYPE — Not an official Tamil Nadu Police reporting system</div>
+
+<header class="site">
+  <div class="nav-row">
+    <a href="#/home" class="brand" onclick="Router.go('home')">
+      <div class="brand-badge">CC</div>
+      <div class="brand-text">
+        <div class="en">CrimeConnect</div>
+        <div class="ta tamil">தமிழ்நாடு · குற்ற புகார் தளம்</div>
+      </div>
+    </a>
+    <nav class="links" id="navLinks">
+      <a onclick="Router.go('home')">Home</a>
+      <a onclick="Router.go('report')">Report Crime</a>
+      <a onclick="Router.go('track')">Track Complaint</a>
+      <a onclick="Router.go('stations')">Police Stations</a>
+      <a onclick="Router.go('safety')">Safety Info</a>
+    </nav>
+    <div class="nav-cta">
+      <button class="btn btn-ghost btn-sm" onclick="Router.go('login')" id="loginNavBtn">Login</button>
+      <button class="hamb" onclick="UI.toggleMobileNav()">☰</button>
+    </div>
+  </div>
+  <div id="mobileNav" style="display:none;border-top:1px solid var(--line);padding:10px 24px;">
+    <a onclick="Router.go('home')" style="display:block;padding:8px 0;">Home</a>
+    <a onclick="Router.go('report')" style="display:block;padding:8px 0;">Report Crime</a>
+    <a onclick="Router.go('track')" style="display:block;padding:8px 0;">Track Complaint</a>
+    <a onclick="Router.go('stations')" style="display:block;padding:8px 0;">Police Stations</a>
+    <a onclick="Router.go('safety')" style="display:block;padding:8px 0;">Safety Info</a>
+    <a onclick="Router.go('privacy')" style="display:block;padding:8px 0;">Privacy Policy</a>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer class="site">
+  <div class="container">
+    <div class="cols">
+      <div>
+        <h4>CrimeConnect தமிழ்நாடு</h4>
+        <p style="font-size:13.5px;color:#b7c4dc;line-height:1.6;max-width:320px;">A secure digital prototype for reporting incidents and following authorised updates across Tamil Nadu's police jurisdictions. Not a substitute for emergency services.</p>
+      </div>
+      <div>
+        <h4>Platform</h4>
+        <a onclick="Router.go('report')">Report a Crime</a>
+        <a onclick="Router.go('track')">Track Complaint</a>
+        <a onclick="Router.go('stations')">Police Stations</a>
+        <a onclick="Router.go('dashboard')">Citizen Dashboard</a>
+      </div>
+      <div>
+        <h4>Authority Access</h4>
+        <a onclick="Router.go('police')">Police Portal</a>
+        <a onclick="Router.go('admin')">Admin Portal</a>
+        <a onclick="Router.go('safety')">Safety Information</a>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <a onclick="Router.go('privacy')">Privacy Policy</a>
+        <a href="#" onclick="return false;">Terms of Use (demo)</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 CrimeConnect Prototype · Built for demonstration purposes only</span>
+      <span>Not affiliated with the Government of Tamil Nadu or Tamil Nadu Police</span>
+    </div>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =========================================================
+   CrimeConnect Tamil Nadu — Prototype Application Script
+   Single-file demo. All data is in-memory only (resets on
+   reload). No real backend, SMS, email or police integration
+   is performed — see DEMO banner and Section 25 architecture
+   notes in the accompanying documentation.
+   ========================================================= */
+
+/* ---------------------- DEMO DATA ---------------------- */
+
+const STATIONS = [
+  {id:"TN-CHN-01", name:"T. Nagar Police Station", ta:"தி.நகர் காவல் நிலையம்", district:"Chennai", jurisdiction:"T. Nagar Taluk, Chennai City", lat:13.0418, lng:80.2341, phone:"+91-44-2434-1234", address:"Usman Road, T. Nagar, Chennai – 600017"},
+  {id:"TN-CHN-02", name:"Anna Nagar Police Station", ta:"அண்ணா நகர் காவல் நிலையம்", district:"Chennai", jurisdiction:"Anna Nagar Zone, Chennai City", lat:13.0850, lng:80.2101, phone:"+91-44-2621-5678", address:"2nd Avenue, Anna Nagar, Chennai – 600040"},
+  {id:"TN-CBE-01", name:"Race Course Police Station", ta:"ரேஸ் கோர்ஸ் காவல் நிலையம்", district:"Coimbatore", jurisdiction:"Race Course Sub-Division, Coimbatore City", lat:11.0018, lng:76.9629, phone:"+91-422-230-1122", address:"Race Course Road, Coimbatore – 641018"},
+  {id:"TN-MDU-01", name:"Anna Nagar (Madurai) Police Station", ta:"அண்ணா நகர் காவல் நிலையம் (மதுரை)", district:"Madurai", jurisdiction:"Anna Nagar Circle, Madurai City", lat:9.9252, lng:78.1198, phone:"+91-452-253-4455", address:"K.K. Nagar Main Road, Madurai – 625020"},
+  {id:"TN-TRY-01", name:"Srirangam Police Station", ta:"ஸ்ரீரங்கம் காவல் நிலையம்", district:"Tiruchirappalli", jurisdiction:"Srirangam Sub-Division, Tiruchirappalli", lat:10.8636, lng:78.6957, phone:"+91-431-243-2233", address:"Amma Mandapam Road, Srirangam, Trichy – 620006"},
+  {id:"TN-SLM-01", name:"Hasthampatti Police Station", ta:"ஹஸ்தம்பட்டி காவல் நிலையம்", district:"Salem", jurisdiction:"Hasthampatti Circle, Salem City", lat:11.6643, lng:78.1460, phone:"+91-427-244-5566", address:"Omalur Main Road, Salem – 636007"},
+  {id:"TN-TEN-01", name:"Palayamkottai Police Station", ta:"பாளையங்கோட்டை காவல் நிலையம்", district:"Tirunelveli", jurisdiction:"Palayamkottai Taluk, Tirunelveli", lat:8.7304, lng:77.7273, phone:"+91-462-257-7788", address:"Trivandrum Road, Palayamkottai, Tirunelveli – 627002"},
+  {id:"TN-VLR-01", name:"Katpadi Police Station", ta:"காட்பாடி காவல் நிலையம்", district:"Vellore", jurisdiction:"Katpadi Taluk, Vellore", lat:12.9698, lng:79.1559, phone:"+91-416-224-8899", address:"Ida Scudder Road, Katpadi, Vellore – 632004"},
+  {id:"TN-ERD-01", name:"Erode Town Police Station", ta:"ஈரோடு டவுன் காவல் நிலையம்", district:"Erode", jurisdiction:"Erode Town Taluk", lat:11.3410, lng:77.7172, phone:"+91-424-225-9900", address:"Brough Road, Erode – 638001"},
+  {id:"TN-TNJ-01", name:"Thanjavur East Police Station", ta:"தஞ்சாவூர் கிழக்கு காவல் நிலையம்", district:"Thanjavur", jurisdiction:"East Zone, Thanjavur Town", lat:10.7870, lng:79.1378, phone:"+91-4362-23-1010", address:"Trichy Road, Thanjavur – 613001"},
+  {id:"TN-KNY-01", name:"Nagercoil Town Police Station", ta:"நாகர்கோவில் டவுன் காவல் நிலையம்", district:"Kanyakumari", jurisdiction:"Nagercoil Town Taluk", lat:8.1780, lng:77.4340, phone:"+91-4652-22-4040", address:"Court Road, Nagercoil – 629001"},
+  {id:"TN-TUP-01", name:"Tiruppur North Police Station", ta:"திருப்பூர் வடக்கு காவல் நிலையம்", district:"Tiruppur", jurisdiction:"North Zone, Tiruppur Town", lat:11.1075, lng:77.3398, phone:"+91-421-222-3030", address:"Kumaran Road, Tiruppur – 641601"}
+];
+
+const CRIME_TYPES = ["Theft","Assault","Missing Person","Cyber Crime","Fraud","Property Crime","Harassment","Vandalism","Accident","Other"];
+
+const STATUS_FLOW = [
+  "Complaint Submitted","Complaint Received","Preliminary Review","Officer Assigned",
+  "Investigation In Progress","Evidence Review","Awaiting Additional Information",
+  "Further Action Required","Investigation Completed","Resolved","Closed"
+];
+
+function badgeClassForStatus(s){
+  if(s==="Complaint Submitted"||s==="Complaint Received") return "badge-submitted";
+  if(s==="Preliminary Review"||s==="Awaiting Additional Information"||s==="Further Action Required") return "badge-review";
+  if(s==="Officer Assigned"||s==="Investigation In Progress"||s==="Evidence Review"||s==="Investigation Completed") return "badge-progress";
+  if(s==="Resolved") return "badge-resolved";
+  return "badge-closed";
+}
+function badgeClassForPriority(p){ return p==="High"?"badge-high":p==="Medium"?"badge-medium":"badge-low"; }
+
+function haversine(lat1,lng1,lat2,lng2){
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function nearestStation(lat,lng){
+  let best=null,bestD=Infinity;
+  STATIONS.forEach(s=>{ const d=haversine(lat,lng,s.lat,s.lng); if(d<bestD){bestD=d;best=s;} });
+  return {station:best, distanceKm:bestD};
+}
+function fmtDate(d){ return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
+function fmtTime(d){ return d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); }
+function fmtDateTime(d){ return fmtDate(d)+' — '+fmtTime(d); }
+
+let complaintSeq = 184;
+function nextComplaintId(){ complaintSeq++; return "CC-2026-"+String(complaintSeq).padStart(6,"0"); }
+
+/* ---------------------- APP STATE ---------------------- */
+
+const State = {
+  role: null,              // 'citizen' | 'police' | 'admin' | null
+  currentUser: null,       // demo user object
+  complaints: [],          // seeded below
+  notifications: [],
+  reportDraft: {},         // in-progress multi-step form
+  reportStep: 1,
+  trackedComplaint: null,
+  officerStationId: "TN-CHN-01",
+  caseViewId: null
+};
+
+const DEMO_CITIZEN = {name:"Arun Kumaresan", mobile:"9876543210", email:"arun.k@example.com", address:"14, Gandhi Street, T. Nagar, Chennai"};
+const DEMO_OFFICER = {name:"Sub-Inspector R. Meenakshi", badge:"TN-SI-2291", station:"TN-CHN-01"};
+const DEMO_ADMIN = {name:"System Administrator"};
+
+function seedComplaints(){
+  const now = new Date();
+  const mk = (id, days, hourOffsets, crime, desc, station, status, priority, citizen, locAddr, history, updates)=>{
+    return {id, crime, description:desc, stationId:station, status, priority, citizen,
+      locationAddr:locAddr,
+      submittedAt: new Date(now.getFullYear(),now.getMonth(),now.getDate()-days,9,10),
+      history, updates, internalNotes:[]};
+  };
+
+  State.complaints.push({
+    id:"CC-2026-000184",
+    crime:"Property Crime",
+    description:"Demo record: Reported theft of two-wheeler parked outside residence in T. Nagar overnight.",
+    stationId:"TN-CHN-01",
+    status:"Investigation In Progress",
+    priority:"Medium",
+    citizen: DEMO_CITIZEN,
+    locationAddr:"Usman Road area, T. Nagar, Chennai (Demo Location)",
+    lat:13.0402, lng:80.2350,
+    submittedAt:new Date(now.getFullYear(),now.getMonth(),now.getDate(),9,10),
+    history:[
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),9,10), text:"Complaint submitted by citizen."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),9,15), text:"Complaint received by T. Nagar Police Station."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),10,30), text:"Officer assigned: Sub-Inspector R. Meenakshi."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),14,15), text:"Investigation status updated."}
+    ],
+    updates:[
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),14,15), officer:"Sub-Inspector R. Meenakshi", text:"Investigation is currently in progress. Nearby CCTV footage is being reviewed as part of standard procedure."}
+    ],
+    internalNotes:[
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),13,40), officer:"Sub-Inspector R. Meenakshi", text:"[Internal] Cross-checking footage from two adjoining shops. Not for citizen view."}
+    ]
+  });
+
+  State.complaints.push({
+    id:"CC-2026-000181", crime:"Cyber Crime",
+    description:"Demo record: Citizen reports unauthorised UPI transactions from a compromised account.",
+    stationId:"TN-CHN-02", status:"Preliminary Review", priority:"High", citizen:{name:"Divya Shankar",mobile:"9123456780",email:"divya.s@example.com",address:"Anna Nagar, Chennai"},
+    locationAddr:"Anna Nagar, Chennai (Demo Location)", lat:13.086,lng:80.211,
+    submittedAt:new Date(now.getFullYear(),now.getMonth(),now.getDate()-2,11,5),
+    history:[
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-2,11,5), text:"Complaint submitted by citizen."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-2,11,20), text:"Complaint received by Anna Nagar Police Station."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,9,0), text:"Marked high priority — preliminary review underway."}
+    ],
+    updates:[{t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,9,0), officer:"Cyber Cell Desk", text:"Your complaint has been forwarded for preliminary review by the cyber crime desk."}],
+    internalNotes:[]
+  });
+
+  State.complaints.push({
+    id:"CC-2026-000177", crime:"Missing Person",
+    description:"Demo record: Family reports a missing relative last seen near Race Course, Coimbatore.",
+    stationId:"TN-CBE-01", status:"Resolved", priority:"High", citizen:{name:"Karthik Raja",mobile:"9988776655",email:"karthik.r@example.com",address:"RS Puram, Coimbatore"},
+    locationAddr:"Race Course, Coimbatore (Demo Location)", lat:11.003,lng:76.965,
+    submittedAt:new Date(now.getFullYear(),now.getMonth(),now.getDate()-6,18,40),
+    history:[
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-6,18,40), text:"Complaint submitted by citizen."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-6,19,0), text:"Complaint received by Race Course Police Station."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-5,8,0), text:"Officer assigned; search coordinated with local units."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-4,20,0), text:"Person located safe. Case resolved."}
+    ],
+    updates:[{t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-4,20,0), officer:"Inspector S. Velmurugan", text:"The individual has been located safe and reunited with family. Case marked resolved."}],
+    internalNotes:[]
+  });
+
+  State.complaints.push({
+    id:"CC-2026-000190", crime:"Harassment",
+    description:"Demo record: Citizen reports repeated harassment near workplace in Madurai.",
+    stationId:"TN-MDU-01", status:"Officer Assigned", priority:"Medium", citizen:{name:"Lakshmi Priya",mobile:"9345612780",email:"lakshmi.p@example.com",address:"K.K. Nagar, Madurai"},
+    locationAddr:"K.K. Nagar, Madurai (Demo Location)", lat:9.924,lng:78.121,
+    submittedAt:new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,16,0),
+    history:[
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,16,0), text:"Complaint submitted by citizen."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,16,10), text:"Complaint received by Anna Nagar (Madurai) Police Station."},
+      {t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),9,30), text:"Officer assigned to the case."}
+    ],
+    updates:[{t:new Date(now.getFullYear(),now.getMonth(),now.getDate(),9,30), officer:"Woman Police Constable", text:"An officer has been assigned and will contact you through authorised channels."}],
+    internalNotes:[]
+  });
+}
+seedComplaints();
+
+function seedNotifications(){
+  State.notifications = [
+    {id:1, audience:'citizen', title:'Complaint Submitted', body:'Your complaint CC-2026-000184 has been submitted.', read:true, t:new Date()},
+    {id:2, audience:'citizen', title:'Investigation Update', body:'CC-2026-000184: Investigation is currently in progress.', read:false, t:new Date()},
+    {id:3, audience:'police', title:'New Complaint', body:'New cyber crime complaint CC-2026-000181 received — High priority.', read:false, t:new Date()},
+    {id:4, audience:'police', title:'High Priority', body:'CC-2026-000177 flagged High priority.', read:true, t:new Date()}
+  ];
+}
+seedNotifications();
+
+/* ---------------------- ROUTER ---------------------- */
+
+const Router = {
+  go(view, param){
+    location.hash = param!==undefined ? ('/'+view+'/'+param) : ('/'+view);
+  },
+  start(){
+    window.addEventListener('hashchange', Router.render);
+    Router.render();
+  },
+  render(){
+    let hash = location.hash.replace('#','').replace(/^\//,'');
+    if(!hash) hash='home';
+    const parts = hash.split('/');
+    const view = parts[0], param = parts[1];
+    document.getElementById('mobileNav').style.display='none';
+    document.querySelectorAll('nav.links a').forEach(a=>a.classList.remove('active'));
+    window.scrollTo({top:0,behavior:'instant'});
+    Views.render(view, param);
+  }
+};
+
+const UI = {
+  toggleMobileNav(){
+    const el = document.getElementById('mobileNav');
+    el.style.display = el.style.display==='none' ? 'block' : 'none';
+  },
+  toast(msg){
+    let t=document.createElement('div');
+    t.textContent=msg;
+    t.style.cssText="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0B2545;color:#fff;padding:12px 20px;border-radius:999px;font-size:13.5px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.25);";
+    document.body.appendChild(t);
+    setTimeout(()=>t.remove(),2600);
+  }
+};
+
+/* ---------------------- AMBIENT PARTICLE LAYER ---------------------- */
+(function ambient(){
+  const canvas = document.getElementById('ambientCanvas');
+  if(!canvas) return;
+  canvas.style.width='100vw'; canvas.style.height='100vh';
+  const ctx = canvas.getContext('2d');
+  let W,H,particles=[];
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  function initParticles(){
+    particles = Array.from({length: Math.round(Math.min(70, W/18))}, ()=>({
+      x: Math.random()*W, y: Math.random()*H,
+      r: 1 + Math.random()*2.2,
+      speed: 0.25 + Math.random()*0.6,
+      drift: (Math.random()-0.5)*0.4,
+      glow: Math.random()>0.75
+    }));
+  }
+  function tick(){
+    ctx.clearRect(0,0,W,H);
+    particles.forEach(p=>{
+      ctx.beginPath();
+      ctx.fillStyle = p.glow ? 'rgba(212,160,23,0.55)' : 'rgba(255,255,255,0.55)';
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+      p.y += p.speed; p.x += p.drift;
+      if(p.y > H+5){ p.y=-5; p.x=Math.random()*W; }
+      if(p.x>W+5) p.x=-5; if(p.x<-5) p.x=W+5;
+    });
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize', ()=>{ resize(); initParticles(); });
+  resize(); initParticles();
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){ tick(); }
+})();
+
+/* ---------------------- IMAGES (Wikimedia Commons, freely licensed) ---------------------- */
+const IMG = {
+  marina: "https://commons.wikimedia.org/wiki/Special:FilePath/Marina%20Beach,%20Chennai.jpg?width=1400",
+  lighthouse: "https://commons.wikimedia.org/wiki/Special:FilePath/Chennai%20Light%20House1.jpg?width=900",
+  stationChennai: "https://commons.wikimedia.org/wiki/Special:FilePath/R3%20Police%20Station.JPG?width=900",
+  stationCoimbatore: "https://commons.wikimedia.org/wiki/Special:FilePath/Kattoor%20police%20station%20B3,%20coimbatore.jpg?width=900",
+  stationWomen: "https://commons.wikimedia.org/wiki/Special:FilePath/AllWomenPoliceStation%20Tiruvannamalai1.jpg?width=900",
+  museum: "https://commons.wikimedia.org/wiki/Special:FilePath/229%20Tamilnadu%20Police%20museum%202022%20july%2025.jpg?width=1000"
+};
+function imgTag(src, alt, cls){
+  return '<img src="'+src+'" alt="'+alt+'" class="'+(cls||'')+'" loading="lazy" onerror="this.parentElement.classList.add(\'img-fallback\')" />';
+}
+</script>
+
+<script>
+/* =========================================================
+   VIEW RENDERING
+   ========================================================= */
+const Views = {
+  render(view, param){
+    const app = document.getElementById('app');
+    const map = {
+      home: Views.home, login: Views.login, register: Views.register,
+      report: Views.report, confirmation: ()=>Views.confirmation(param),
+      dashboard: Views.dashboard, track: Views.track, stations: Views.stations,
+      safety: Views.safety, privacy: Views.privacy, police: Views.police,
+      case: ()=>Views.caseDetail(param), admin: Views.admin
+    };
+    document.getElementById('loginNavBtn').textContent = State.role ? ('Logged in: '+State.role) : 'Login';
+    app.innerHTML = (map[view]||Views.home)();
+    // post-render hooks
+    if(view==='report') Report.afterRender();
+    if(view==='stations') Stations.afterRender();
+  },
+
+  /* ---------------- HOME ---------------- */
+  home(){
+    return `
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow" style="color:var(--gold-soft);">CRIMECONNECT · தமிழ்நாடு</div>
+          <h1>Report a Crime. <span>Track Your Complaint.</span><br>Stay Informed.</h1>
+          <p class="sub">A secure digital platform for citizens across Tamil Nadu to report incidents, reach the appropriate police station, and follow authorised progress updates on their complaint.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" onclick="Router.go('report')">🚨 Report a Crime</button>
+            <button class="btn btn-outline-light" onclick="Router.go('track')">Track Complaint</button>
+          </div>
+          <div class="hero-safety">⚠️ If you are in immediate danger, contact the appropriate emergency service directly. Online reporting should not replace emergency assistance.</div>
+        </div>
+        <div class="hero-photo">
+          ${imgTag(IMG.marina,'Marina Beach promenade, Chennai, Tamil Nadu')}
+          <div class="cap">Marina Beach, Chennai — Tamil Nadu · demo illustrative photography</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="eyebrow">HOW IT WORKS</div>
+        <h2 style="font-size:28px;margin-bottom:26px;">Four steps from incident to resolution</h2>
+        <div class="grid-4">
+          <div class="card feat-card"><div class="ic">📝</div><div class="num">01</div><h3>Report Crime</h3><p>Submit incident details securely through a guided, multi-step form.</p></div>
+          <div class="card feat-card"><div class="ic">📍</div><div class="num">02</div><h3>Locate Police Station</h3><p>The appropriate station is identified based on location and configured jurisdiction.</p></div>
+          <div class="card feat-card"><div class="ic">🔎</div><div class="num">03</div><h3>Track Complaint</h3><p>Follow the status of your case anytime using your secure Complaint ID.</p></div>
+          <div class="card feat-card"><div class="ic">📋</div><div class="num">04</div><h3>Investigation Updates</h3><p>View authorised progress updates shared by the assigned officer.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="background:var(--paper-2);">
+      <div class="container">
+        <div class="eyebrow">ACROSS TAMIL NADU</div>
+        <h2 style="font-size:26px;margin-bottom:22px;">Jurisdictions covered in this prototype</h2>
+        <div class="photo-strip">
+          <figure>${imgTag(IMG.stationChennai,'Police station building, Chennai')}<figcaption>Chennai City — 2 stations mapped</figcaption></figure>
+          <figure>${imgTag(IMG.stationCoimbatore,'Kattoor police station, Coimbatore')}<figcaption>Coimbatore — Race Course jurisdiction</figcaption></figure>
+          <figure>${imgTag(IMG.stationWomen,'All Women Police Station, Tiruvannamalai')}<figcaption>Dedicated All-Women Police Stations</figcaption></figure>
+        </div>
+        <p style="font-size:13px;color:var(--slate);margin-top:12px;">Demo photography of real Tamil Nadu police station buildings, sourced from Wikimedia Commons, shown for illustrative context only.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2" style="align-items:center;">
+        <div>
+          <div class="eyebrow">PRIVACY BY DESIGN</div>
+          <h2 style="font-size:26px;margin-bottom:14px;">Your information stays protected</h2>
+          <p style="color:var(--slate);line-height:1.6;margin-bottom:14px;">Citizen names, addresses, phone numbers and uploaded evidence are never displayed publicly. Only you and authorised officers handling your case can view your complaint details.</p>
+          <button class="btn btn-outline" onclick="Router.go('privacy')">Read Privacy Policy</button>
+        </div>
+        <div class="card" style="padding:24px;">
+          <div class="callout callout-info">🔒 Role-based access control keeps citizen, police and admin views strictly separated in this prototype.</div>
+          <div class="callout callout-warn" style="margin-top:12px;">🚧 This is a demonstration build. No data leaves your browser session and no real police station is notified.</div>
+        </div>
+      </div>
+    </section>`;
+  },
+
+  /* ---------------- LOGIN / REGISTER ---------------- */
+  login(){
+    return `
+    <section class="section"><div class="container" style="max-width:920px;">
+      <div class="eyebrow">SECURE ACCESS</div>
+      <h2 style="font-size:28px;margin-bottom:22px;">Login to CrimeConnect</h2>
+      <div class="grid-2">
+        <div class="card" style="padding:26px;">
+          <h3 style="margin-bottom:16px;">Citizen Login</h3>
+          <div class="form-field"><label>Mobile Number or Email</label><input placeholder="e.g. 98765 43210"></div>
+          <div class="form-field"><label>Password</label><input type="password" placeholder="••••••••"></div>
+          <button class="btn btn-primary btn-block" onclick="Auth.loginDemo('citizen')">Login as Demo Citizen</button>
+          <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12.5px;">
+            <a onclick="UI.toast('OTP verification is simulated in this prototype.')" style="color:var(--maroon);font-weight:700;">Forgot Password?</a>
+            <a onclick="Router.go('register')" style="color:var(--ink-2);font-weight:700;">Create an account</a>
+          </div>
+        </div>
+        <div class="card" style="padding:26px;background:var(--ink);color:#fff;">
+          <h3 style="margin-bottom:16px;color:#fff;">Authority Access (Demo)</h3>
+          <p style="font-size:13px;color:#cfd9ea;margin-bottom:16px;">For prototype review only. In production, officer and admin accounts require authorised government credentials.</p>
+          <button class="btn btn-gold btn-block" style="margin-bottom:10px;" onclick="Auth.loginDemo('police')">Enter Police Portal (Demo)</button>
+          <button class="btn btn-outline-light btn-block" onclick="Auth.loginDemo('admin')">Enter Admin Portal (Demo)</button>
+        </div>
+      </div>
+    </div></section>`;
+  },
+  register(){
+    return `
+    <section class="section"><div class="container" style="max-width:640px;">
+      <div class="eyebrow">CREATE ACCOUNT</div>
+      <h2 style="font-size:28px;margin-bottom:20px;">Citizen Registration</h2>
+      <div class="card" style="padding:26px;">
+        <div class="grid-2">
+          <div class="form-field"><label>Full Name</label><input placeholder="Full name"></div>
+          <div class="form-field"><label>Mobile Number</label><input placeholder="+91"></div>
+        </div>
+        <div class="form-field"><label>Email</label><input placeholder="you@example.com"></div>
+        <div class="form-field"><label>Address</label><textarea placeholder="Door No., Street, City, District, PIN"></textarea></div>
+        <div class="grid-2">
+          <div class="form-field"><label>Password</label><input type="password"></div>
+          <div class="form-field"><label>Confirm Password</label><input type="password"></div>
+        </div>
+        <div class="callout callout-info" style="margin-bottom:16px;">An OTP will be sent to verify your mobile number (simulated in this demo).</div>
+        <button class="btn btn-primary btn-block" onclick="Auth.loginDemo('citizen'); UI.toast('Demo account created and logged in.')">Create Account</button>
+      </div>
+    </div></section>`;
+  },
+
+  /* ---------------- SAFETY / PRIVACY ---------------- */
+  safety(){
+    return `
+    <section class="section"><div class="container" style="max-width:800px;">
+      <div class="eyebrow">SAFETY INFORMATION</div>
+      <h2 style="font-size:28px;margin-bottom:18px;">Know when — and how — to report</h2>
+      <div class="callout callout-danger" style="margin-bottom:20px;">🚨 CrimeConnect is an online reporting and tracking platform. It does not replace emergency services. If you are facing immediate danger, contact the appropriate emergency service directly.</div>
+      <div class="card" style="padding:24px;margin-bottom:18px;">
+        <h3 style="margin-bottom:10px;">When to use CrimeConnect</h3>
+        <p style="color:var(--slate);line-height:1.6;">Use this platform for non-emergency reporting — incidents that have already occurred and do not require an immediate police response, such as theft, fraud, cyber crime, harassment or property damage.</p>
+      </div>
+      <div class="card" style="padding:24px;margin-bottom:18px;">
+        <h3 style="margin-bottom:10px;">Priority does not mean emergency response</h3>
+        <p style="color:var(--slate);line-height:1.6;">Officers may mark a complaint High, Medium or Low priority for internal case management. This classification does not trigger an emergency dispatch — for urgent danger, always contact emergency services directly.</p>
+      </div>
+      <div class="card" style="padding:24px;">
+        <h3 style="margin-bottom:10px;">Keeping your complaint safe</h3>
+        <p style="color:var(--slate);line-height:1.6;">Only upload information relevant to your complaint. Avoid sharing unnecessary sensitive personal information in descriptions or attachments.</p>
+      </div>
+    </div></section>`;
+  },
+  privacy(){
+    return `
+    <section class="section"><div class="container" style="max-width:800px;">
+      <div class="eyebrow">PRIVACY POLICY</div>
+      <h2 style="font-size:28px;margin-bottom:18px;">How your information is handled</h2>
+      <div class="card" style="padding:24px;margin-bottom:16px;"><h3>What we collect</h3><p style="color:var(--slate);line-height:1.6;">Contact details, incident description, location, and any files you choose to upload when filing a complaint.</p></div>
+      <div class="card" style="padding:24px;margin-bottom:16px;"><h3>Why we collect it</h3><p style="color:var(--slate);line-height:1.6;">Solely to route your complaint to the appropriate police station and support investigation and status tracking.</p></div>
+      <div class="card" style="padding:24px;margin-bottom:16px;"><h3>Who can access it</h3><p style="color:var(--slate);line-height:1.6;">You, and officers authorised to handle your specific case. Citizen details are never displayed publicly or to other citizens.</p></div>
+      <div class="card" style="padding:24px;margin-bottom:16px;"><h3>Retention</h3><p style="color:var(--slate);line-height:1.6;">Records are retained as required for investigation and case audit purposes, consistent with applicable record-retention rules in a production deployment.</p></div>
+      <div class="card" style="padding:24px;"><h3>Getting support</h3><p style="color:var(--slate);line-height:1.6;">Citizens can request clarification or corrections to their submitted information through their account, or by contacting the assigned police station directly.</p></div>
+    </div></section>`;
+  }
+};
+</script>
+
+<script>
+/* =========================================================
+   AUTH
+   ========================================================= */
+const Auth = {
+  loginDemo(role){
+    State.role = role;
+    if(role==='citizen') State.currentUser = DEMO_CITIZEN;
+    if(role==='police') State.currentUser = DEMO_OFFICER;
+    if(role==='admin') State.currentUser = DEMO_ADMIN;
+    UI.toast('Signed in as '+role+' (demo session)');
+    Router.go(role==='citizen' ? 'dashboard' : role);
+  },
+  logout(){
+    State.role=null; State.currentUser=null;
+    UI.toast('Logged out');
+    Router.go('home');
+  }
+};
+
+/* =========================================================
+   REPORT CRIME WIZARD
+   ========================================================= */
+const Report = {
+  map:null, marker:null,
+  init(){
+    State.reportStep = 1;
+    State.reportDraft = {
+      name: State.currentUser? State.currentUser.name : '',
+      mobile: State.currentUser? State.currentUser.mobile : '',
+      email: State.currentUser? State.currentUser.email : '',
+      address: State.currentUser? State.currentUser.address : '',
+      crime:'', description:'', date:'', time:'', peopleInvolved:'', additional:'',
+      lat:null, lng:null, locAddr:'', station:null, distanceKm:null,
+      files:[], confirmAccurate:false
+    };
+  },
+  set(field,val){ State.reportDraft[field]=val; },
+  toggleConfirm(val){ State.reportDraft.confirmAccurate = val; },
+  addFiles(fileList){
+    State.reportDraft.files = Array.from(fileList).map(f=>f.name);
+    const list = document.getElementById('fileListDisplay');
+    if(list) list.textContent = State.reportDraft.files.join(', ') || 'No files selected.';
+  },
+  next(){
+    const d = State.reportDraft;
+    if(State.reportStep===1){
+      if(!d.name || !d.mobile){ UI.toast('Please enter your name and mobile number.'); return; }
+    }
+    if(State.reportStep===2){
+      if(!d.crime || !d.description){ UI.toast('Please select a crime type and add a description.'); return; }
+    }
+    if(State.reportStep===3){
+      if(!d.lat){ UI.toast('Please select the incident location on the map.'); return; }
+    }
+    if(State.reportStep<5) State.reportStep++;
+    Views.render('report');
+  },
+  prev(){ if(State.reportStep>1) State.reportStep--; Views.render('report'); },
+  goStep(n){ if(n < State.reportStep) { State.reportStep=n; Views.render('report'); } },
+
+  afterRender(){
+    if(State.reportStep===3){
+      setTimeout(()=>Report.initMap(),0);
+    }
+  },
+  initMap(){
+    const el = document.getElementById('reportMap');
+    if(!el || typeof L==='undefined') return;
+    Report.map = L.map('reportMap').setView([11.1,78.6],7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+      attribution:'&copy; OpenStreetMap contributors', maxZoom:18
+    }).addTo(Report.map);
+    STATIONS.forEach(s=>{
+      L.circleMarker([s.lat,s.lng],{radius:5,color:'#9B2C2C',fillColor:'#9B2C2C',fillOpacity:.8})
+        .addTo(Report.map).bindTooltip(s.name);
+    });
+    if(State.reportDraft.lat){
+      Report.marker = L.marker([State.reportDraft.lat,State.reportDraft.lng]).addTo(Report.map);
+      Report.map.setView([State.reportDraft.lat,State.reportDraft.lng],12);
+    }
+    Report.map.on('click', e=>{
+      Report.placeMarker(e.latlng.lat, e.latlng.lng);
+    });
+  },
+  placeMarker(lat,lng){
+    State.reportDraft.lat=lat; State.reportDraft.lng=lng;
+    if(!State.reportDraft.locAddr) State.reportDraft.locAddr = lat.toFixed(4)+', '+lng.toFixed(4);
+    if(Report.marker) Report.map.removeLayer(Report.marker);
+    Report.marker = L.marker([lat,lng]).addTo(Report.map);
+    const r = nearestStation(lat,lng);
+    State.reportDraft.station = r.station;
+    State.reportDraft.distanceKm = r.distanceKm;
+    Report.renderStationResult();
+  },
+  renderStationResult(){
+    const box = document.getElementById('stationResultBox');
+    if(!box) return;
+    const d = State.reportDraft;
+    if(!d.station){ box.innerHTML=''; return; }
+    box.innerHTML = `
+      <div class="station-result">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:11.5px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.5px;">Recommended Police Station</div>
+            <h3 style="margin:6px 0 2px;">${d.station.name}</h3>
+            <div class="tamil" style="font-size:13px;color:var(--slate);">${d.station.ta}</div>
+          </div>
+          <span class="badge badge-progress">Jurisdiction: Configured Match</span>
+        </div>
+        <div style="margin-top:12px;font-size:13.5px;color:var(--ink-2);line-height:1.7;">
+          📍 ${d.station.address}<br>
+          📏 Approx. ${d.distanceKm.toFixed(1)} km from selected location<br>
+          📞 ${d.station.phone}<br>
+          🗺️ Jurisdiction area: ${d.station.jurisdiction}
+        </div>
+        <div class="callout callout-info" style="margin-top:12px;">This match uses a configurable jurisdiction lookup — the nearest station is not always the legally responsible one. Jurisdiction boundaries are managed by administrators.</div>
+      </div>`;
+  },
+  searchLocation(){
+    const q = document.getElementById('locSearchInput').value.trim();
+    if(!q) return;
+    UI.toast('Searching…');
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q='+encodeURIComponent(q+', Tamil Nadu, India'))
+      .then(r=>r.json()).then(res=>{
+        if(res && res[0]){
+          const lat=parseFloat(res[0].lat), lng=parseFloat(res[0].lon);
+          State.reportDraft.locAddr = res[0].display_name;
+          const manual = document.getElementById('manualAddr'); if(manual) manual.value = res[0].display_name;
+          Report.map.setView([lat,lng],14);
+          Report.placeMarker(lat,lng);
+        } else { UI.toast('Location not found — try a nearby landmark or town name.'); }
+      }).catch(()=>UI.toast('Search unavailable — you can still click the map directly.'));
+  },
+  useCurrentLocation(){
+    if(!navigator.geolocation){ UI.toast('Location services unavailable in this browser.'); return; }
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const {latitude,longitude}=pos.coords;
+      Report.map.setView([latitude,longitude],14);
+      Report.placeMarker(latitude,longitude);
+      UI.toast('Current location captured.');
+    }, ()=>UI.toast('Permission denied or location unavailable.'));
+  },
+  submit(){
+    const d = State.reportDraft;
+    if(!d.confirmAccurate){ UI.toast('Please confirm the information is accurate before submitting.'); return; }
+    const id = nextComplaintId();
+    const now = new Date();
+    const complaint = {
+      id, crime:d.crime, description:d.description, stationId:d.station.id,
+      status:'Complaint Submitted', priority:'Medium',
+      citizen:{name:d.name,mobile:d.mobile,email:d.email,address:d.address},
+      locationAddr:d.locAddr, lat:d.lat, lng:d.lng,
+      submittedAt:now,
+      history:[{t:now, text:'Complaint submitted by citizen.'},{t:now,text:'Notification sent to '+d.station.name+' (in-app, demo).'}],
+      updates:[], internalNotes:[]
+    };
+    State.complaints.unshift(complaint);
+    State.notifications.unshift({id:Date.now(), audience:'police', title:'New Crime Complaint', body:id+' — '+d.crime+' near '+d.station.name, read:false, t:now});
+    UI.toast('Complaint submitted successfully.');
+    Router.go('confirmation', id);
+  }
+};
+</script>
+
+<script>
+/* =========================================================
+   ADDITIONAL VIEWS: report wizard, confirmation, dashboard,
+   track, stations, police portal, case detail, admin
+   ========================================================= */
+Object.assign(Views, {
+
+  report(){
+    if(State.reportStep===1 && Object.keys(State.reportDraft).length===0) Report.init();
+    if(!State.reportDraft || State.reportDraft.confirmAccurate===undefined) Report.init();
+    const d = State.reportDraft, step = State.reportStep;
+    const stepLabels = ['Reporter Details','Crime Details','Incident Location','Supporting Info','Review & Submit'];
+    let stepsHtml = stepLabels.map((label,i)=>{
+      const n=i+1;
+      let cls = n===step?'active':(n<step?'done':'');
+      return `<div class="ws ${cls}" onclick="Report.goStep(${n})">${n}. ${label}</div>`;
+    }).join('');
+
+    let body='';
+    if(step===1){
+      body = `
+        <div class="grid-2">
+          <div class="form-field"><label>Full Name</label><input value="${d.name||''}" oninput="Report.set('name',this.value)"></div>
+          <div class="form-field"><label>Mobile Number</label><input value="${d.mobile||''}" oninput="Report.set('mobile',this.value)"></div>
+        </div>
+        <div class="form-field"><label>Email</label><input value="${d.email||''}" oninput="Report.set('email',this.value)"></div>
+        <div class="form-field"><label>Address</label><textarea oninput="Report.set('address',this.value)">${d.address||''}</textarea></div>
+        ${State.role==='citizen' ? '<div class="callout callout-info">Details pre-filled from your account.</div>' : '<div class="callout callout-warn">Not logged in — you can still file a report as a guest with these details.</div>'}
+      `;
+    } else if(step===2){
+      body = `
+        <div class="form-field"><label>Crime Type</label>
+          <select onchange="Report.set('crime',this.value)">
+            <option value="">Select crime type…</option>
+            ${CRIME_TYPES.map(c=>`<option value="${c}" ${d.crime===c?'selected':''}>${c}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-field"><label>Description of Incident</label><textarea oninput="Report.set('description',this.value)" placeholder="Describe what happened…">${d.description||''}</textarea></div>
+        <div class="grid-2">
+          <div class="form-field"><label>Date of Incident</label><input type="date" value="${d.date||''}" oninput="Report.set('date',this.value)"></div>
+          <div class="form-field"><label>Approximate Time</label><input type="time" value="${d.time||''}" oninput="Report.set('time',this.value)"></div>
+        </div>
+        <div class="form-field"><label>Number of People Involved (if known)</label><input value="${d.peopleInvolved||''}" oninput="Report.set('peopleInvolved',this.value)"></div>
+        <div class="form-field"><label>Additional Information</label><textarea oninput="Report.set('additional',this.value)">${d.additional||''}</textarea></div>
+      `;
+    } else if(step===3){
+      body = `
+        <div class="form-field">
+          <label>Search Location</label>
+          <div style="display:flex;gap:8px;">
+            <input id="locSearchInput" placeholder="Area, landmark or town in Tamil Nadu…">
+            <button class="btn btn-ghost btn-sm" onclick="Report.searchLocation()">Search</button>
+            <button class="btn btn-outline btn-sm" onclick="Report.useCurrentLocation()">📍 Use Current Location</button>
+          </div>
+        </div>
+        <div id="reportMap" class="map-box"></div>
+        <div class="form-field"><label>Address (edit if needed)</label><input id="manualAddr" value="${d.locAddr||''}" oninput="Report.set('locAddr',this.value)" placeholder="Enter address manually"></div>
+        <div id="stationResultBox"></div>
+      `;
+    } else if(step===4){
+      body = `
+        <div class="callout callout-warn" style="margin-bottom:16px;">⚠️ Only upload information relevant to your complaint. Do not upload unnecessary sensitive personal information.</div>
+        <div class="form-field">
+          <label>Upload Images / Documents (optional)</label>
+          <input type="file" multiple onchange="Report.addFiles(this.files)">
+          <div class="hint" id="fileListDisplay">No files selected.</div>
+        </div>
+      `;
+    } else if(step===5){
+      body = `
+        <div class="card" style="padding:20px;margin-bottom:14px;">
+          <h4 style="margin-bottom:10px;">Reporter Details</h4>
+          <p style="font-size:13.5px;color:var(--ink-2);line-height:1.7;">${d.name} · ${d.mobile} · ${d.email||'—'}<br>${d.address||'—'}</p>
+        </div>
+        <div class="card" style="padding:20px;margin-bottom:14px;">
+          <h4 style="margin-bottom:10px;">Crime Details</h4>
+          <p style="font-size:13.5px;color:var(--ink-2);line-height:1.7;"><strong>${d.crime||'—'}</strong> · ${d.date||'Date not specified'} ${d.time||''}<br>${d.description||'—'}</p>
+        </div>
+        <div class="card" style="padding:20px;margin-bottom:14px;">
+          <h4 style="margin-bottom:10px;">Incident Location</h4>
+          <p style="font-size:13.5px;color:var(--ink-2);line-height:1.7;">${d.locAddr||'—'}<br>${d.station? ('Recommended: '+d.station.name+' ('+d.distanceKm.toFixed(1)+' km)') : 'No station matched'}</p>
+        </div>
+        <div class="card" style="padding:20px;margin-bottom:18px;">
+          <h4 style="margin-bottom:10px;">Supporting Files</h4>
+          <p style="font-size:13.5px;color:var(--ink-2);">${(d.files&&d.files.length)? d.files.join(', ') : 'None attached'}</p>
+        </div>
+        <label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin-bottom:18px;">
+          <input type="checkbox" style="width:auto;margin-top:3px;" onchange="Report.toggleConfirm(this.checked)">
+          I confirm that the information provided is accurate to the best of my knowledge.
+        </label>
+      `;
+    }
+
+    const nav = `
+      <div style="display:flex;justify-content:space-between;margin-top:22px;">
+        ${step>1?`<button class="btn btn-ghost" onclick="Report.prev()">← Back</button>`:'<span></span>'}
+        ${step<5?`<button class="btn btn-primary" onclick="Report.next()">Continue →</button>`
+                :`<button class="btn btn-primary" onclick="Report.submit()">Submit Complaint</button>`}
+      </div>`;
+
+    return `
+    <section class="section"><div class="container" style="max-width:760px;">
+      <div class="eyebrow">REPORT CRIME</div>
+      <h2 style="font-size:26px;margin-bottom:20px;">File a new complaint</h2>
+      <div class="wizard-steps">${stepsHtml}</div>
+      <div class="card" style="padding:26px;">${body}${nav}</div>
+    </div></section>`;
+  },
+
+  confirmation(id){
+    const c = State.complaints.find(x=>x.id===id);
+    if(!c) return `<section class="section"><div class="container">Complaint not found.</div></section>`;
+    const station = STATIONS.find(s=>s.id===c.stationId);
+    return `
+    <section class="section"><div class="container" style="max-width:680px;text-align:center;">
+      <div style="font-size:48px;margin-bottom:10px;">✅</div>
+      <h2 style="font-size:26px;margin-bottom:6px;">Complaint Submitted Successfully</h2>
+      <p style="color:var(--slate);margin-bottom:26px;">Keep your Complaint ID safe — you will need it to track your complaint.</p>
+      <div class="card" style="padding:26px;text-align:left;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="font-size:12px;color:var(--slate);text-transform:uppercase;letter-spacing:1px;">Complaint ID</div>
+          <div class="mono" style="font-size:26px;font-weight:700;color:var(--maroon);">${c.id}</div>
+        </div>
+        <div class="grid-2" style="font-size:13.5px;">
+          <div><strong>Submitted</strong><br>${fmtDateTime(c.submittedAt)}</div>
+          <div><strong>Crime Category</strong><br>${c.crime}</div>
+          <div><strong>Incident Location</strong><br>${c.locationAddr}</div>
+          <div><strong>Assigned Station</strong><br>${station.name}</div>
+        </div>
+        <div style="margin-top:16px;"><span class="badge ${badgeClassForStatus(c.status)}">${c.status}</span></div>
+      </div>
+      <div class="hero-actions" style="justify-content:center;margin-top:24px;">
+        <button class="btn btn-primary" onclick="Router.go('track')">Track This Complaint</button>
+        <button class="btn btn-outline" onclick="Router.go('home')">Return Home</button>
+      </div>
+    </div></section>`;
+  },
+
+  dashboard(){
+    if(State.role!=='citizen'){
+      return Views.gatedLogin('Citizen Dashboard','Please login as a citizen to view your dashboard.');
+    }
+    const mine = State.complaints.filter(c=>c.citizen.mobile===State.currentUser.mobile);
+    const active = mine.filter(c=>!['Resolved','Closed'].includes(c.status)).length;
+    const resolved = mine.filter(c=>['Resolved','Closed'].includes(c.status)).length;
+    const latest = mine[0];
+    return `
+    <section class="section"><div class="container">
+      <div class="eyebrow">CITIZEN DASHBOARD</div>
+      <h2 style="font-size:26px;margin-bottom:20px;">Welcome, ${State.currentUser.name}</h2>
+      <div class="grid-4" style="margin-bottom:28px;">
+        <div class="card stat-card"><div class="n">${mine.length}</div><div class="l">Total Complaints</div></div>
+        <div class="card stat-card"><div class="n">${active}</div><div class="l">Active Complaints</div></div>
+        <div class="card stat-card"><div class="n">${resolved}</div><div class="l">Resolved Complaints</div></div>
+        <div class="card stat-card"><div class="n" style="font-size:15px;">${latest? latest.status : '—'}</div><div class="l">Latest Update</div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Complaint ID</th><th>Crime Type</th><th>Date</th><th>Police Station</th><th>Status</th></tr></thead>
+          <tbody>
+            ${mine.map(c=>{
+              const st = STATIONS.find(s=>s.id===c.stationId);
+              return `<tr style="cursor:pointer" onclick="State.trackedComplaint='${c.id}';Router.go('track')">
+                <td class="mono">${c.id}</td><td>${c.crime}</td><td>${fmtDate(c.submittedAt)}</td><td>${st.name}</td>
+                <td><span class="badge ${badgeClassForStatus(c.status)}">${c.status}</span></td></tr>`;
+            }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--slate);padding:30px;">No complaints filed yet.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:24px;"><button class="btn btn-primary" onclick="Router.go('report')">🚨 Report Another Crime</button> <button class="btn btn-ghost" onclick="Auth.logout()">Logout</button></div>
+    </div></section>`;
+  },
+
+  gatedLogin(title, msg){
+    return `
+    <section class="section"><div class="container" style="max-width:520px;text-align:center;">
+      <h2 style="font-size:24px;margin-bottom:10px;">${title}</h2>
+      <p style="color:var(--slate);margin-bottom:20px;">${msg}</p>
+      <button class="btn btn-primary" onclick="Router.go('login')">Go to Login</button>
+    </div></section>`;
+  },
+
+  track(){
+    if(State.trackedComplaint){
+      const c = State.complaints.find(x=>x.id===State.trackedComplaint);
+      if(c) return Views.trackResult(c);
+    }
+    return `
+    <section class="section"><div class="container" style="max-width:560px;">
+      <div class="eyebrow">TRACK COMPLAINT</div>
+      <h2 style="font-size:26px;margin-bottom:20px;">Check your complaint status</h2>
+      <div class="card" style="padding:26px;">
+        <div class="form-field"><label>Complaint ID</label><input id="trackId" placeholder="CC-2026-000184"></div>
+        <div class="form-field"><label>Registered Mobile Number (last 4 digits — for verification)</label><input id="trackMobile" placeholder="e.g. 3210" maxlength="4"></div>
+        <button class="btn btn-primary btn-block" onclick="Track.lookup()">View Status</button>
+        <p class="hint" style="margin-top:10px;">Demo ID: <span class="mono">CC-2026-000184</span> · last 4 digits: <span class="mono">3210</span></p>
+      </div>
+    </div></section>`;
+  },
+  trackResult(c){
+    const station = STATIONS.find(s=>s.id===c.stationId);
+    const idx = STATUS_FLOW.indexOf(c.status);
+    const lastUpdate = c.updates[c.updates.length-1];
+    return `
+    <section class="section"><div class="container" style="max-width:760px;">
+      <div class="eyebrow">TRACK COMPLAINT</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h2 style="font-size:24px;">${c.id}</h2>
+        <button class="btn btn-ghost btn-sm" onclick="State.trackedComplaint=null;Router.go('track')">Track another</button>
+      </div>
+      <div class="card" style="padding:24px;margin:16px 0;text-align:center;background:linear-gradient(135deg,var(--ink),var(--indigo));color:#fff;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--gold-soft);">Current Status</div>
+        <div style="font-size:24px;font-weight:800;font-family:'Baloo Tamma 2';margin-top:6px;">${c.status}</div>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="padding:22px;">
+          <h4 style="margin-bottom:14px;">Progress Timeline</h4>
+          <ul class="timeline">
+            ${STATUS_FLOW.map((s,i)=>`<li class="${i<idx?'done':(i===idx?'current':'')}"><h4>${s}</h4>${i===idx?'<div class="st">Current stage</div>':''}</li>`).join('')}
+          </ul>
+        </div>
+        <div>
+          <div class="card" style="padding:20px;margin-bottom:16px;">
+            <h4 style="margin-bottom:10px;">Case Summary</h4>
+            <p style="font-size:13.5px;color:var(--ink-2);line-height:1.8;">
+              <strong>Crime:</strong> ${c.crime}<br>
+              <strong>Police Station:</strong> ${station.name}<br>
+              <strong>Contact:</strong> ${station.phone}<br>
+              <strong>Last Updated:</strong> ${fmtDateTime(c.history[c.history.length-1].t)}
+            </p>
+          </div>
+          <div class="card" style="padding:20px;">
+            <h4 style="margin-bottom:10px;">Last Authorised Update</h4>
+            ${lastUpdate ? `<p style="font-size:13.5px;color:var(--ink-2);line-height:1.6;">"${lastUpdate.text}"<br><span style="color:var(--slate);">— ${lastUpdate.officer}, ${fmtDateTime(lastUpdate.t)}</span></p>` : '<p style="font-size:13px;color:var(--slate);">No public update posted yet.</p>'}
+            <div class="callout callout-info" style="margin-top:12px;">Confidential investigation details, witness identities and internal notes are never shown here.</div>
+          </div>
+        </div>
+      </div>
+    </div></section>`;
+  }
+});
+
+const Track = {
+  lookup(){
+    const id = document.getElementById('trackId').value.trim().toUpperCase();
+    const last4 = document.getElementById('trackMobile').value.trim();
+    const c = State.complaints.find(x=>x.id===id);
+    if(!c){ UI.toast('No complaint found with that ID.'); return; }
+    if(!c.citizen.mobile.endsWith(last4) || last4.length<4){ UI.toast('Verification failed — check the last 4 digits of the registered mobile number.'); return; }
+    State.trackedComplaint = id;
+    Views.render('track');
+  }
+};
+</script>
+
+<script>
+/* =========================================================
+   STATIONS LOCATOR
+   ========================================================= */
+const Stations = {
+  map:null,
+  afterRender(){ setTimeout(()=>Stations.initMap(),0); },
+  initMap(){
+    const el = document.getElementById('stationsMap');
+    if(!el || typeof L==='undefined') return;
+    Stations.map = L.map('stationsMap').setView([11.1,78.6],7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors',maxZoom:18}).addTo(Stations.map);
+    STATIONS.forEach(s=>{
+      L.marker([s.lat,s.lng]).addTo(Stations.map)
+        .bindPopup(`<strong>${s.name}</strong><br>${s.address}<br>📞 ${s.phone}<br><em>${s.jurisdiction}</em>`);
+    });
+  },
+  filter(term){
+    term = term.toLowerCase();
+    document.querySelectorAll('.station-list-item').forEach(el=>{
+      el.style.display = el.dataset.search.includes(term) ? '' : 'none';
+    });
+  }
+};
+
+Object.assign(Views, {
+  stations(){
+    return `
+    <section class="section"><div class="container">
+      <div class="eyebrow">FIND A POLICE STATION</div>
+      <h2 style="font-size:26px;margin-bottom:20px;">Police Station Locator — Tamil Nadu</h2>
+      <div class="form-field" style="max-width:420px;"><input placeholder="Search by district or station name…" oninput="Stations.filter(this.value)"></div>
+      <div id="stationsMap" class="map-box" style="height:380px;"></div>
+      <div class="grid-3">
+        ${STATIONS.map(s=>`
+          <div class="card station-list-item" style="padding:18px;" data-search="${(s.name+' '+s.district).toLowerCase()}">
+            <div style="font-size:11px;font-weight:700;color:var(--maroon);text-transform:uppercase;">${s.district}</div>
+            <h3 style="font-size:16px;margin:6px 0 2px;">${s.name}</h3>
+            <div class="tamil" style="font-size:12.5px;color:var(--slate);margin-bottom:8px;">${s.ta}</div>
+            <p style="font-size:13px;color:var(--ink-2);line-height:1.6;">📍 ${s.address}<br>📞 ${s.phone}<br>🗺️ ${s.jurisdiction}</p>
+          </div>`).join('')}
+      </div>
+    </div></section>`;
+  },
+
+  /* ---------------- POLICE PORTAL ---------------- */
+  police(){
+    if(State.role!=='police') return Views.gatedLogin('Police Portal','This section is restricted to authorised officers. Sign in from the login page.');
+    const station = State.officerStationId;
+    const all = State.complaints.filter(c=>c.stationId===station);
+    const counts = {
+      New: all.filter(c=>c.status==='Complaint Submitted'||c.status==='Complaint Received').length,
+      Pending: all.filter(c=>c.status==='Preliminary Review'||c.status==='Awaiting Additional Information').length,
+      Active: all.filter(c=>['Officer Assigned','Investigation In Progress','Evidence Review'].includes(c.status)).length,
+      High: all.filter(c=>c.priority==='High').length,
+      Awaiting: all.filter(c=>c.status==='Further Action Required').length,
+      Closed: all.filter(c=>['Resolved','Closed'].includes(c.status)).length
+    };
+    return `
+    <section class="section"><div class="container">
+      <div class="eyebrow">POLICE PORTAL — DEMO</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h2 style="font-size:26px;">CrimeConnect — Police Portal</h2>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <select onchange="State.officerStationId=this.value;Views.render('police')" style="width:auto;">
+            ${STATIONS.map(s=>`<option value="${s.id}" ${s.id===station?'selected':''}>${s.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="Auth.logout()">Logout</button>
+        </div>
+      </div>
+      <p style="color:var(--slate);font-size:13px;margin:6px 0 22px;">Signed in as ${State.currentUser.name} (${State.currentUser.badge})</p>
+      <div class="grid-4" style="margin-bottom:26px;">
+        <div class="card stat-card"><div class="n">${counts.New}</div><div class="l">New Complaints</div></div>
+        <div class="card stat-card"><div class="n">${counts.Pending}</div><div class="l">Pending Review</div></div>
+        <div class="card stat-card"><div class="n">${counts.Active}</div><div class="l">Active Investigations</div></div>
+        <div class="card stat-card"><div class="n">${counts.High}</div><div class="l">High Priority</div></div>
+        <div class="card stat-card"><div class="n">${counts.Awaiting}</div><div class="l">Awaiting Citizen Response</div></div>
+        <div class="card stat-card"><div class="n">${counts.Closed}</div><div class="l">Closed Cases</div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Case ID</th><th>Crime Type</th><th>Location</th><th>Priority</th><th>Status</th><th>Last Updated</th></tr></thead>
+          <tbody>
+            ${all.map(c=>`
+              <tr style="cursor:pointer" onclick="Router.go('case','${c.id}')">
+                <td class="mono">${c.id}</td><td>${c.crime}</td><td>${c.locationAddr}</td>
+                <td><span class="badge ${badgeClassForPriority(c.priority)}">${c.priority}</span></td>
+                <td><span class="badge ${badgeClassForStatus(c.status)}">${c.status}</span></td>
+                <td>${fmtDate(c.history[c.history.length-1].t)}</td>
+              </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--slate);padding:30px;">No complaints for this station.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div></section>`;
+  },
+
+  caseDetail(id){
+    if(State.role!=='police') return Views.gatedLogin('Case Details','Sign in as a police officer to view case details.');
+    const c = State.complaints.find(x=>x.id===id);
+    if(!c) return `<section class="section"><div class="container">Case not found.</div></section>`;
+    const station = STATIONS.find(s=>s.id===c.stationId);
+    return `
+    <section class="section"><div class="container">
+      <button class="btn btn-ghost btn-sm" onclick="Router.go('police')" style="margin-bottom:16px;">← Back to cases</button>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;">
+        <div>
+          <div class="eyebrow">CASE INFORMATION</div>
+          <h2 class="mono" style="font-size:24px;">${c.id}</h2>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <span class="badge ${badgeClassForPriority(c.priority)}">${c.priority} priority</span>
+          <span class="badge ${badgeClassForStatus(c.status)}">${c.status}</span>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:20px;align-items:start;">
+        <div>
+          <div class="card" style="padding:22px;margin-bottom:18px;">
+            <h4 style="margin-bottom:12px;">Details</h4>
+            <p style="font-size:13.5px;color:var(--ink-2);line-height:1.9;">
+              <strong>Crime Type:</strong> ${c.crime}<br>
+              <strong>Incident Location:</strong> ${c.locationAddr}<br>
+              <strong>Submitted:</strong> ${fmtDateTime(c.submittedAt)}<br>
+              <strong>Station:</strong> ${station.name}<br>
+              <strong>Citizen:</strong> ${c.citizen.name} · ${c.citizen.mobile}<br>
+              <strong>Description:</strong> ${c.description}
+            </p>
+          </div>
+          <div class="card" style="padding:22px;">
+            <h4 style="margin-bottom:12px;">Actions</h4>
+            <div class="form-field"><label>Update Status</label>
+              <select onchange="PoliceCtl.updateStatus('${c.id}', this.value)">
+                ${STATUS_FLOW.map(s=>`<option value="${s}" ${s===c.status?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-field"><label>Change Priority</label>
+              <select onchange="PoliceCtl.setPriority('${c.id}', this.value)">
+                <option ${c.priority==='Low'?'selected':''}>Low</option>
+                <option ${c.priority==='Medium'?'selected':''}>Medium</option>
+                <option ${c.priority==='High'?'selected':''}>High</option>
+              </select>
+            </div>
+            <div class="callout callout-warn">Priority classification is for internal case management only and never triggers an emergency dispatch.</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="padding:22px;margin-bottom:18px;">
+            <h4 style="margin-bottom:12px;">Add Investigation Update</h4>
+            <div class="form-field"><textarea id="updateText" placeholder="Write an update…"></textarea></div>
+            <div style="display:flex;gap:10px;">
+              <button class="btn btn-gold btn-sm" onclick="PoliceCtl.addUpdate('${c.id}', false)">+ Citizen-Visible Update</button>
+              <button class="btn btn-ghost btn-sm" onclick="PoliceCtl.addUpdate('${c.id}', true)">+ Internal Note</button>
+            </div>
+          </div>
+          <div class="card" style="padding:22px;">
+            <h4 style="margin-bottom:12px;">Notes &amp; History</h4>
+            ${c.internalNotes.map(n=>`<div class="note-internal"><strong>Internal:</strong> ${n.text}<br><span style="color:var(--slate);font-size:11.5px;">${n.officer} · ${fmtDateTime(n.t)}</span></div>`).join('')}
+            ${c.updates.map(n=>`<div class="note-public"><strong>Citizen-visible:</strong> ${n.text}<br><span style="color:var(--slate);font-size:11.5px;">${n.officer} · ${fmtDateTime(n.t)}</span></div>`).join('')}
+            <h4 style="margin:16px 0 8px;font-size:13px;">Audit Log</h4>
+            <ul style="font-size:12.5px;color:var(--slate);padding-left:18px;margin:0;">
+              ${c.history.map(h=>`<li>${fmtDateTime(h.t)} — ${h.text}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div></section>`;
+  },
+
+  /* ---------------- ADMIN PORTAL ---------------- */
+  admin(){
+    if(State.role!=='admin') return Views.gatedLogin('Admin Portal','Sign in as an administrator to view analytics and manage the platform.');
+    const total = State.complaints.length;
+    const today = State.complaints.filter(c=>fmtDate(c.submittedAt)===fmtDate(new Date())).length;
+    const active = State.complaints.filter(c=>!['Resolved','Closed'].includes(c.status)).length;
+    const resolved = State.complaints.filter(c=>c.status==='Resolved').length;
+    const closed = State.complaints.filter(c=>c.status==='Closed').length;
+    const catCounts = {};
+    CRIME_TYPES.forEach(t=>catCounts[t]=0);
+    State.complaints.forEach(c=>{ catCounts[c.crime]=(catCounts[c.crime]||0)+1; });
+    const maxCat = Math.max(1,...Object.values(catCounts));
+    const districtCounts = {};
+    State.complaints.forEach(c=>{
+      const st = STATIONS.find(s=>s.id===c.stationId);
+      districtCounts[st.district] = (districtCounts[st.district]||0)+1;
+    });
+    return `
+    <section class="section"><div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div><div class="eyebrow">ADMIN PORTAL — DEMO</div><h2 style="font-size:26px;">Administrator Dashboard</h2></div>
+        <button class="btn btn-ghost btn-sm" onclick="Auth.logout()">Logout</button>
+      </div>
+      <div class="grid-4" style="margin:22px 0 30px;">
+        <div class="card stat-card"><div class="n">${total}</div><div class="l">Total Complaints</div></div>
+        <div class="card stat-card"><div class="n">${today}</div><div class="l">Today's Complaints</div></div>
+        <div class="card stat-card"><div class="n">${active}</div><div class="l">Active Investigations</div></div>
+        <div class="card stat-card"><div class="n">${resolved}</div><div class="l">Resolved Cases</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="padding:24px;">
+          <h4 style="margin-bottom:6px;">Crime Category Distribution</h4>
+          <div class="bar-chart">
+            ${Object.entries(catCounts).filter(([,v])=>v>0).map(([k,v])=>`
+              <div class="bar" style="height:${(v/maxCat*140)+10}px;"><span>${v}</span><em>${k.split(' ')[0]}</em></div>
+            `).join('') || '<p style="color:var(--slate);">No data yet.</p>'}
+          </div>
+        </div>
+        <div class="card" style="padding:24px;">
+          <h4 style="margin-bottom:14px;">Area-wise Complaints</h4>
+          ${Object.entries(districtCounts).map(([d,v])=>`
+            <div style="margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>${d}</span><strong>${v}</strong></div>
+              <div style="background:var(--paper-2);border-radius:6px;height:8px;overflow:hidden;"><div style="background:var(--ink);width:${v/total*100}%;height:100%;"></div></div>
+            </div>`).join('')}
+        </div>
+      </div>
+      <div class="card" style="padding:24px;margin-top:22px;">
+        <h4 style="margin-bottom:10px;">Manage Police Stations</h4>
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Station</th><th>District</th><th>Jurisdiction</th><th>Phone</th></tr></thead>
+          <tbody>${STATIONS.map(s=>`<tr><td>${s.name}</td><td>${s.district}</td><td>${s.jurisdiction}</td><td>${s.phone}</td></tr>`).join('')}</tbody>
+        </table></div>
+        <p class="hint" style="margin-top:10px;">Add / edit / deactivate controls are available to full administrators in the production system.</p>
+      </div>
+    </div></section>`;
+  }
+});
+
+const PoliceCtl = {
+  updateStatus(id, status){
+    const c = State.complaints.find(x=>x.id===id);
+    c.status = status;
+    c.history.push({t:new Date(), text:'Status updated to "'+status+'" by '+State.currentUser.name+'.'});
+    UI.toast('Status updated.');
+    Router.go('case', id);
+  },
+  setPriority(id, p){
+    const c = State.complaints.find(x=>x.id===id);
+    c.priority = p;
+    c.history.push({t:new Date(), text:'Priority changed to '+p+' by '+State.currentUser.name+'.'});
+    UI.toast('Priority updated.');
+    Router.go('case', id);
+  },
+  addUpdate(id, internal){
+    const c = State.complaints.find(x=>x.id===id);
+    const text = document.getElementById('updateText').value.trim();
+    if(!text){ UI.toast('Write an update before submitting.'); return; }
+    const entry = {t:new Date(), officer:State.currentUser.name, text};
+    if(internal){ c.internalNotes.unshift(entry); } else { c.updates.unshift(entry); c.history.push({t:new Date(),text:'Investigation status updated.'}); }
+    UI.toast(internal? 'Internal note added.' : 'Citizen-visible update posted.');
+    Router.go('case', id);
+  }
+};
+</script>
+
+<script>
+/* ---------------------- INIT ---------------------- */
+document.addEventListener('DOMContentLoaded', Router.start);
+</script>
+
+
+</body>
+</html>
